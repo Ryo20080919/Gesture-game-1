@@ -54,6 +54,7 @@ button:active{background:#3bc473}
 </div>
 <canvas id="gameCanvas" width="800" height="450"></canvas>
 <button id="pauseBtn" style="display:none;position:fixed;top:8px;right:10px;z-index:6;padding:6px 14px;font-size:16px;background:#2c4a34;color:#4eef90;border:2px solid #4eef90"><svg width="16" height="18" viewBox="0 0 16 18" style="vertical-align:-3px;margin-right:7px" aria-hidden="true"><rect x="1" y="1" width="5.5" height="16" rx="1.5" fill="currentColor"/><rect x="9.5" y="1" width="5.5" height="16" rx="1.5" fill="currentColor"/></svg>ポーズ</button>
+<button id="sndBtn" style="position:fixed;right:10px;bottom:10px;z-index:6;width:38px;height:38px;padding:0;font-size:18px;background:#16261d;border:2px solid #4eef90;border-radius:50%">🔊</button>
 <button id="leaveBtn" style="display:none;position:fixed;top:8px;right:10px;z-index:6;padding:6px 14px;font-size:16px;background:#4a2c2c;color:#ff9a9a;border:2px solid #ff9a9a">退出</button>
 <div id="stickZone" style="display:none;position:fixed;left:0;top:0;bottom:0;width:100%;touch-action:none;z-index:3"></div>
 <div id="stick" style="display:none">
@@ -77,6 +78,61 @@ const bHpEl = document.getElementById('bHP');
 const ammoEl = document.getElementById('ammo');
 
 // --- DOM更新は値が変わった時だけ（毎フレームの書き込みを排除） ---
+const Snd = (() => {   // 効果音：音声ファイルなし（WebAudioで合成）。ブラウザの仕様で、最初のタップのあとから鳴る
+    let ac = null, master = null, mute = false, nb = null; const last = {};
+    try { mute = localStorage.getItem('spiritarena-mute') === '1'; } catch (e) {}
+    const init = () => {
+        if (ac || (typeof AudioContext === 'undefined' && typeof webkitAudioContext === 'undefined')) return;
+        try {
+            ac = new (typeof AudioContext !== 'undefined' ? AudioContext : webkitAudioContext)(); master = ac.createGain(); master.gain.value = 0.3; master.connect(ac.destination);
+            nb = ac.createBuffer(1, 11025, 22050); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        } catch (e) { ac = null; }
+    };
+    const tone = (f, d, type, v, slide, at) => {
+        if (!ac || mute) return;
+        const t = ac.currentTime + (at || 0), o = ac.createOscillator(), g = ac.createGain();
+        o.type = type || 'square'; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f + slide), t + d);
+        g.gain.setValueAtTime(v || 0.2, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(g); g.connect(master); o.start(t); o.stop(t + d + 0.02);
+    };
+    const noise = (d, v, f0, f1, at) => {
+        if (!ac || mute) return;
+        const t = ac.currentTime + (at || 0), s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
+        s.buffer = nb; s.loop = true; fl.type = 'lowpass'; fl.frequency.setValueAtTime(f0, t); fl.frequency.exponentialRampToValueAtTime(Math.max(60, f1), t + d);
+        g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); s.connect(fl); fl.connect(g); g.connect(master); s.start(t); s.stop(t + d + 0.02);
+    };
+    const MIN = { shot:45, hit:60, hurt:80, hurt2:80, jump:120, empty:300, click:40 };
+    const play = (n, a) => {
+        if (mute) return; init(); if (!ac) return;
+        const now = performance.now(); if (MIN[n] && now - (last[n] || 0) < MIN[n]) return; last[n] = now;
+        switch (n) {
+        case 'click': tone(700, 0.05, 'square', 0.1); break;
+        case 'shot': if (a === 'Rock') tone(460, 0.09, 'square', 0.13, -260); else if (a === 'Scissors') tone(820, 0.08, 'triangle', 0.15, -380); else { noise(0.16, 0.12, 3000, 500); tone(260, 0.16, 'sawtooth', 0.08, 180); } break;
+        case 'hit': tone(200, 0.07, 'square', 0.14, -110); noise(0.05, 0.1, 2800, 900); break;
+        case 'hurt': tone(140, 0.16, 'sawtooth', 0.2, -70); noise(0.1, 0.14, 1400, 300); break;
+        case 'hurt2': tone(90, 0.28, 'sawtooth', 0.28, -50); noise(0.2, 0.22, 1600, 200); break;
+        case 'jump': tone(320, 0.12, 'square', 0.08, 380); break;
+        case 'empty': tone(170, 0.08, 'square', 0.12); tone(130, 0.1, 'square', 0.12, 0, 0.1); break;
+        case 'start': [392, 523].forEach((f, i) => tone(f, 0.1, 'square', 0.12, 0, i * 0.09)); break;
+        case 'win': [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, 'triangle', 0.2, 0, i * 0.13)); break;
+        case 'lose': [330, 277, 220, 165].forEach((f, i) => tone(f, 0.28, 'sawtooth', 0.14, -20, i * 0.16)); break;
+        case 'tier': tone(330 * Math.pow(1.26, a), 0.14, 'triangle', 0.18, 60); tone(660 * Math.pow(1.26, a), 0.1, 'sine', 0.1, 0, 0.05); break;
+        case 'reveal': {
+            const base = [523, 587, 659, 784, 880][a] || 523;
+            if (a === 0) tone(440, 0.12, 'square', 0.1);
+            if (a >= 1) tone(base, 0.25, 'triangle', 0.2);
+            tone(base * 1.5, 0.3, 'sine', 0.15, 0, 0.05);
+            if (a >= 2) [1, 1.25, 1.5, 2].forEach((m, i) => tone(base * m, 0.3, 'triangle', 0.16, 0, 0.1 + i * 0.08));
+            if (a >= 3) { noise(0.7, 0.18, 6000, 300); [2, 2.5, 3, 4].forEach((m, i) => tone(base * m, 0.4, 'sine', 0.1, 0, 0.3 + i * 0.1)); }
+            break;
+        }
+        }
+    };
+    return { play, resume: () => { init(); if (ac && ac.state === 'suspended') ac.resume(); }, toggle: () => { mute = !mute; try { localStorage.setItem('spiritarena-mute', mute ? '1' : '0'); } catch (e) {} return !mute; }, on: () => !mute };
+})();
+['pointerdown', 'keydown'].forEach(t => window.addEventListener(t, () => Snd.resume()));
+const sndBtn = document.getElementById('sndBtn'); sndBtn.textContent = Snd.on() ? '🔊' : '🔇';
+sndBtn.addEventListener('click', () => { Snd.resume(); sndBtn.textContent = Snd.toggle() ? '🔊' : '🔇'; Snd.play('click'); });
+let prevState = 'mode', lastAmmo = 30, sndHp = 0, sndEh = 0;
 const lastText = new Map();
 function setText(el, text) {
     if (lastText.get(el) !== text) { lastText.set(el, text); el.textContent = text; }
@@ -151,7 +207,7 @@ function dropDown() {
     }
 }
 function jump() {
-    if (gameState === "playing" && player.isGround) { player.vy = player.jumpPower; player.isGround = false; }
+    if (gameState === "playing" && player.isGround) { player.vy = player.jumpPower; player.isGround = false; Snd.play('jump'); }
     else if (gameState === "bossSelect") resetGame();
 }
 
@@ -1426,7 +1482,7 @@ STAGES.forEach((S, i) => {   // 体力・ダメージ・攻撃の間隔・マッ
     S.dm = (S.dm || 1) * TUNE[i]; if (w === 2) S.rate = (S.rate || 1) * 1.1;   // ステージごとの微調整（下の TUNE）          // 2-1以降：ダメージ倍率(0.70→1.0)・攻撃の間隔(1.4倍→約1.0倍)
 });
 function storyTick() {   // ストーリーの敵の仕掛け（予告・レーザーなど）を毎フレーム進める
-    boss.t++; if (player.hp < stHp) stHit = true; stHp = player.hp; if (boss.flash > 0) boss.flash--;
+    boss.t++; if (player.hp < stHp) stDmg += stHp - player.hp; stHp = player.hp; if (boss.flash > 0) boss.flash--;
     for (const m of marks) m.t--;
     marks = marks.filter(m => m.t > 0);
     if (player.hurtCd > 0) player.hurtCd--;
@@ -1450,28 +1506,29 @@ function storyTick() {   // ストーリーの敵の仕掛け（予告・レー�
 }
 // ===== ステージ評価（★）：クリア / 制限時間内 / ノーダメージ =====
 let stars = []; try { stars = JSON.parse(localStorage.getItem('spiritarena-stars')) || []; } catch (e) {}
-const timeLimit = S => Math.round(20 + S.hp / 8);   // 制限時間（秒）。ステージの体力に合わせて決まる
-let stHp = 0, stHit = false, stResult = null;
+const timeLimit = S => Math.round(45 + S.hp / 4);   // 制限時間（秒）。ステージの体力に合わせて決まる（HP250で約108秒 / HP1000で約295秒）
+let stHp = 0, stDmg = 0, stResult = null;   // stDmg = このステージで受けたダメージの合計
+const DMG_OK = 0.3;   // ★3の条件：受けたダメージが最大HPの30%以内
 function drawStars() {
     const R = stResult; ctx.textAlign = "center"; ctx.font = "bold 44px sans-serif";
     for (let k = 0; k < 3; k++) { ctx.fillStyle = k < R.n ? "#ffd24d" : "#555"; ctx.fillText("★", 345 + k * 55, 128); }
     ctx.font = "14px sans-serif"; ctx.fillStyle = "#ddd";
-    ctx.fillText(`✓ クリア　${R.tOk ? "✓" : "✗"} ${R.sec.toFixed(1)}秒 / 制限${R.limit}秒　${R.nohit ? "✓" : "✗"} ノーダメージ${R.bonus ? `　星ボーナス +${R.bonus}` : ""}`, 400, 368);
+    ctx.fillText(`✓ クリア　${R.tOk ? "✓" : "✗"} ${R.sec.toFixed(1)}秒 / 制限${R.limit}秒　${R.dOk ? "✓" : "✗"} 被ダメージ${R.dmgPct}%（${Math.round(DMG_OK * 100)}%以内）${R.bonus ? `　星ボーナス +${R.bonus}` : ""}`, 400, 368);
 }
 function startStory(i) {
     startGame(0); storyStage = i; const S = bossCfg = STAGES[i];
     setLayout(S.map);   // ステージごとのマップ
     Object.assign(boss, { w:S.size, h:S.size, hp:S.hp, maxHp:S.hp, jumpPower:S.jump || -9, t:0, shield:false, flash:0, x:650, y:S.hover ? 200 : 340 });
     marks = []; sched = []; laser = null; player.hurtCd = 0; lastEh = boss.hp;
-    stHp = player.hp; stHit = false; stResult = null;
+    stHp = player.hp; stDmg = 0; stResult = null;
 }
 function storyCleared() {
     const first = storyStage >= storyProg;   // 初めてのクリアか
-    if (player.hp < stHp) stHit = true;
-    const sec = boss.t / 60, lim = timeLimit(bossCfg), tOk = sec <= lim, n = 1 + (tOk ? 1 : 0) + (stHit ? 0 : 1), best = stars[storyStage] || 0;
+    if (player.hp < stHp) stDmg += stHp - player.hp;
+    const sec = boss.t / 60, lim = timeLimit(bossCfg), tOk = sec <= lim, dOk = stDmg <= maxHP() * DMG_OK, n = 1 + (tOk ? 1 : 0) + (dOk ? 1 : 0), best = stars[storyStage] || 0;
     const bonus = Math.max(0, n - Math.max(best, 1)) * 40;   // 星が増えた分だけ、かけらボーナス（1つにつき+40）
     stars[storyStage] = Math.max(best, n); try { localStorage.setItem('spiritarena-stars', JSON.stringify(stars)); } catch (e) {}
-    stResult = { n, sec, limit:lim, tOk, nohit:!stHit, bonus };
+    stResult = { n, sec, limit:lim, tOk, dOk, dmgPct:Math.round(stDmg / maxHP() * 100), bonus };
     storyProg = Math.min(STAGES.length, Math.max(storyProg, storyStage + 1));
     try { localStorage.setItem('spiritarena-story', String(storyProg)); } catch (e) {}
     const gain = first ? 150 : 50;   // かけら：初クリア+150 / 2回目以降+50
@@ -1515,7 +1572,7 @@ function drawStoryIntro() {
     ctx.fillStyle = "white"; ctx.font = "bold 30px sans-serif"; ctx.fillText(S.name, 400, 262);
     ctx.fillStyle = S.color; ctx.font = "18px sans-serif"; ctx.fillText(S.title, 400, 290);
     ctx.fillStyle = "#ddd"; S.blurb.forEach((t, k) => ctx.fillText(t, 400, 330 + k * 28));
-    ctx.fillStyle = "#ffd24d"; ctx.font = "13px sans-serif"; ctx.fillText(`★ ${timeLimit(S)}秒以内にクリア　　★ ノーダメージでクリア`, 400, 402);
+    ctx.fillStyle = "#ffd24d"; ctx.font = "13px sans-serif"; ctx.fillText(`★ ${timeLimit(S)}秒以内にクリア　　★ 受けるダメージを最大HPの${Math.round(DMG_OK * 100)}%以内に`, 400, 402);
     ctx.fillStyle = "#aaa"; ctx.font = "15px sans-serif"; ctx.fillText("タップで開始　（Escで戻る）", 400, 430);
 }
 function drawStoryFx() {   // 予告の印・レーザー・シールド・瞬間移動の光
@@ -1630,7 +1687,7 @@ function gBurst(x, y, n, color, sp, grav) { for (let k = 0; k < n; k++) { const 
 function drawGachaAnim() {   // 1つずつ登場する演出。N → R → SR … とだんだんレア度が上がっていく
     const A = gAnim, res = A.items[A.i], r = rankOf(res), tr = GTR[r], T = ++A.t, tiers = r + 1, per = tr / tiers;
     const tier = Math.min(r, Math.floor(T / per)), c = rankColor(r, T), col = T < tr ? rankColor(tier, T) : c;
-    if (T < tr && A.tier !== tier) { A.tier = tier; gBurst(400, 215, 14 + tier * 12, col, 6, 0); A.pulse = 10; }   // 段階が上がるたびに、光がはじける
+    if (T < tr && A.tier !== tier) { A.tier = tier; gBurst(400, 215, 14 + tier * 12, col, 6, 0); A.pulse = 10; Snd.play('tier', tier); }   // 段階が上がるたびに、光がはじける
     ctx.save();
     ctx.fillStyle = "#05060f"; ctx.fillRect(0, 0, 800, 450);
     if (r >= 3 && T >= tr && T < tr + 14) ctx.translate((Math.random() - 0.5) * 12, (Math.random() - 0.5) * 12);   // SSR・新キャラ：画面がゆれる
@@ -1654,7 +1711,7 @@ function drawGachaAnim() {   // 1つずつ登場する演出。N → R → SR �
         ctx.globalAlpha = 1;
         if (T % 2 === 0) { const a = Math.random() * Math.PI * 2; gParts.push({ x:400 + Math.cos(a) * 260, y:215 + Math.sin(a) * 260, vx:-Math.cos(a) * 6, vy:-Math.sin(a) * 6, life:40, max:40, color:col, size:3 }); }
     }
-    if (T === tr) { gBurst(400, 215, [24, 50, 100, 220, 300][r], c, 9, 0.05); if (r >= 2) gBurst(400, 215, 40, "#fff", 12, 0); A.flash = r >= 3 ? 16 : 8; }
+    if (T === tr) { Snd.play('reveal', r); gBurst(400, 215, [24, 50, 100, 220, 300][r], c, 9, 0.05); if (r >= 2) gBurst(400, 215, 40, "#fff", 12, 0); A.flash = r >= 3 ? 16 : 8; }
     if (A.flash > 0) { ctx.globalAlpha = A.flash / (r >= 3 ? 16 : 22); ctx.fillStyle = r === 3 ? "#fff3b0" : "#fff"; ctx.fillRect(0, 0, 800, 450); ctx.globalAlpha = 1; A.flash--; }   // 閃光
     if (r >= 2 && T >= tr && T < tr + 10) {   // SR以上：いなずま
         ctx.strokeStyle = r >= 3 ? "#fff3b0" : "#e6c6ff"; ctx.lineWidth = 2;
@@ -2049,6 +2106,19 @@ function loop(now) {
     acc += Math.min(now - last, 100);
     last = now;
     while (acc >= STEP) { update(); acc -= STEP; }
+    {   // 効果音：状態の変化・マナ消費（技）・被弾・命中を見て鳴らす
+        const eh = pvp ? opp.hp : boss.hp;
+        if (gameState !== prevState) {
+            if (gameState === 'clear') Snd.play('win'); else if (gameState === 'gameover') Snd.play('lose'); else if (gameState === 'playing' && prevState !== 'paused') Snd.play('start');
+            prevState = gameState;
+        } else if (gameState === 'playing') {
+            if (ammo < lastAmmo) Snd.play('shot', currentGesture);
+            else if (ammo === 0 && currentGesture !== 'No Hand' && currentGesture !== 'Unknown') Snd.play('empty');
+            if (player.hp < sndHp) Snd.play(sndHp - player.hp >= 25 ? 'hurt2' : 'hurt');
+            if (eh < sndEh) Snd.play('hit');
+        }
+        lastAmmo = ammo; sndHp = player.hp; sndEh = eh;
+    }
     draw();
     requestAnimationFrame(loop);
 }
