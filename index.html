@@ -48,6 +48,7 @@ button:active{background:#3bc473}
 </div>
 <div id="lobby" style="display:none;position:absolute;left:0;right:0;top:130px;margin:0 auto;width:min(420px,90%);background:#1e1e2fee;border:2px solid #4eef90;border-radius:12px;padding:14px;z-index:5">
   <div id="lobbyMsg" style="font-size:18px;margin-bottom:10px;white-space:pre-line"></div>
+  <div id="lobbyNote" style="display:none;text-align:left;font-size:13px;line-height:1.6;color:#ffd9a0;background:#2a2418;border:1px solid #a88a4a;border-radius:8px;padding:8px 10px;margin-bottom:10px">⚠ 注意事項<br>・対戦相手が見つかったあとに接続を切ると（ページを閉じる・退出・通信切れ）、負けとして記録されます。<br>・オンライン対戦では、ガチャの装備の効果は反映されません。</div>
   <div id="rowHost"><button id="btnHost">ルームを作る</button></div>
   <div id="rowJoin" style="margin:10px 0"><input id="codeIn" inputmode="numeric" maxlength="4" placeholder="4桁コード" style="font-size:22px;width:130px;text-align:center"> <button id="btnJoin">参加</button></div>
   <button id="btnBack" style="background:#888">戻る</button>
@@ -456,6 +457,7 @@ const lobbyEl = document.getElementById('lobby'), lobbyMsgEl = document.getEleme
 const lobbyMsg = t => lobbyMsgEl.textContent = t;
 function showLobby(on) {
     lobbyEl.style.display = on ? 'block' : 'none';
+    document.getElementById('lobbyNote').style.display = (on && online) ? 'block' : 'none';   // オンライン対戦の待機中だけ注意事項を出す
     for (const id of ['rowHost', 'rowJoin']) document.getElementById(id).style.display = (online || inRoom) ? 'none' : '';
     if (on) lobbyMsg(inRoom ? '相手のキャラ選択を待っています…' : online ? '対戦相手を探しています…' : 'ルームを作る か、相手のコードを入力');
 }
