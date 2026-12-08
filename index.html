@@ -1630,7 +1630,6 @@ function equipBonus(cid) {
     for (const [s] of SLOTS) { const it = gacha.inv.find(v => v.u === e[s]); if (it) { const f = itemFx(it); for (const k in f) b[k] += f[k]; } }
     return b;
 }
-const GACHA_FREE = true;   // 【確認用】true の間は、かけらを使わずにガチャを回せる。次のバージョンで false に戻す
 const POISON = { dart:[240, 4], venom:[480, 7], cloud:[120, 2] };   // 毒：[続く長さ(フレーム), 30フレームごとのダメージ]
 gacha.chars = gacha.chars || [];   // ガチャで仲間になったキャラ
 const roster = () => CHARS.filter(c => !c.gacha || gacha.chars.includes(c.id));   // 使えるキャラ（ガチャキャラは、手に入れたら追加）
@@ -1648,7 +1647,7 @@ function rollRes(minRank) {   // 排出率：N 58% / R 28% / SR 10% / SSR 2% / �
     return { u: ++gacha.seq, b: EQ[(Math.random() * EQ.length) | 0].b, r: rank };
 }
 function doPull(n) {   // 1回=100 / 10連=1000（10連はSR以上が1つ確定）
-    const cost = GACHA_FREE ? 0 : n * 100;
+    const cost = n * 100;
     if (gacha.coins < cost) return false;
     gacha.coins -= cost; gachaRes = [];
     for (let i = 0; i < n; i++) gachaRes.push(rollRes(n === 10 && i === 9 ? 2 : 0));
@@ -1743,22 +1742,19 @@ function drawGacha() {
     ctx.textAlign = "center"; ctx.fillStyle = "#ffe97a"; ctx.font = "bold 28px sans-serif"; ctx.shadowColor = "#ffe97a"; ctx.shadowBlur = 14; ctx.fillText("ガチャ", 400, 34); ctx.shadowBlur = 0;
     ctx.textAlign = "right"; ctx.font = "bold 16px sans-serif"; ctx.fillText(`精霊のかけら ${gacha.coins}`, 790, 26);
     ctx.textAlign = "center"; ctx.fillStyle = "#cde"; ctx.font = "12px sans-serif"; ctx.fillText("N 58% ／ R 28% ／ SR 10% ／ SSR 2% ／ 新キャラ 2%　（10連は SR以上が1つ確定）", 400, 56);
-    if (GACHA_FREE) { ctx.fillStyle = "#ff9a9a"; ctx.font = "bold 12px sans-serif"; ctx.fillText("【テスト中】いまは、かけらを使わずに何度でも回せます", 400, 70); }
     [[150, 1, '1回まわす', 100], [430, 10, '10連（SR以上1つ確定）', 1000]].forEach(([x, n, label, cost]) => {
-        const ok = GACHA_FREE || gacha.coins >= cost;
+        const ok = gacha.coins >= cost;
         ctx.fillStyle = ok ? "#2c4a34" : "#2a2a2a"; ctx.fillRect(x, 76, 220, 52);
         ctx.strokeStyle = ok ? "#ffe97a" : "#666"; ctx.lineWidth = 2; ctx.strokeRect(x, 76, 220, 52);
-        ctx.fillStyle = ok ? "white" : "#888"; ctx.font = "bold 17px sans-serif"; ctx.fillText(label, x + 110, 98); ctx.font = "13px sans-serif"; ctx.fillText(GACHA_FREE ? 'かけら 0（テスト中）' : `かけら ${cost}`, x + 110, 118);
+        ctx.fillStyle = ok ? "white" : "#888"; ctx.font = "bold 17px sans-serif"; ctx.fillText(label, x + 110, 98); ctx.font = "13px sans-serif"; ctx.fillText(`かけら ${cost}`, x + 110, 118);
     });
     ctx.textAlign = "center";
     if (!gachaRes.length) { ctx.fillStyle = "#9ab"; ctx.font = "14px sans-serif"; ctx.fillText("ガチャをまわすと、装備や新しいキャラが手に入ります。", 400, 240); ctx.fillText("ストーリーのステージをクリアすると、かけらがもらえます。", 400, 266); }
     else if (gachaRes.length === 1) resCard(gachaRes[0], 280, 170, 240, 80);
     else { ctx.fillStyle = "#ffe97a"; ctx.font = "bold 14px sans-serif"; ctx.fillText("▼ 今回の結果", 400, 144); gachaRes.forEach((it, i) => resCard(it, 25 + (i % 5) * 152, 154 + ((i / 5) | 0) * 100, 146, 90)); }
     ctx.textAlign = "center"; ctx.fillStyle = "#9ab"; ctx.font = "12px sans-serif"; ctx.fillText(`装備は、メニューの「装備」からキャラに付けられます。効果は練習・ストーリーで有効（対戦では使われません）　所持キャラ ${roster().length}体`, 400, 400);
-    if (GACHA_FREE) { ctx.strokeStyle = "#a66"; ctx.lineWidth = 1.5; ctx.strokeRect(560, 418, 230, 24); ctx.fillStyle = "#e99"; ctx.font = "12px sans-serif"; ctx.fillText(resetArm && Date.now() - resetArm < 3000 ? "もう一度押すと、所持品を全部消す" : "【テスト】所持品・新キャラをリセット", 675, 435); }
     ctx.textAlign = "left"; ctx.fillStyle = "#aaa"; ctx.font = "16px sans-serif"; ctx.fillText("← 戻る", 20, 440); ctx.textAlign = "center";
 }
-let resetArm = 0;
 function gachaTap(e) {
     const [x, y] = canvasPos(e);
     if (gAnim && !gAnim.done) {   // 演出中：タップで早送り → 次の1つへ（スキップで結果一覧へ）
@@ -1770,10 +1766,6 @@ function gachaTap(e) {
         return;
     }
     if (x < 150 && y > 420) { gameState = "mode"; return; }
-    if (GACHA_FREE && inBox(x, y, 560, 418, 230, 24)) {   // テスト用：所持品のリセット（2回押し）
-        if (resetArm && Date.now() - resetArm < 3000) { gacha.inv = []; gacha.eq = {}; gacha.chars = []; gachaRes = []; gAnim = null; saveGacha(); resetArm = 0; } else resetArm = Date.now();
-        return;
-    }
     if (inBox(x, y, 150, 76, 220, 52)) { if (doPull(1)) startGachaAnim(gachaRes); }
     else if (inBox(x, y, 430, 76, 220, 52)) { if (doPull(10)) startGachaAnim(gachaRes); }
 }
