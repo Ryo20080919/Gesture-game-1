@@ -149,9 +149,9 @@ let pvp = false, online = false;        // true = 対人戦
 
 const CHARS = [
  {id:'mint',name:'ミント',shape:'drop',color:'#7be07b',hp:135,speed:2.8,
-  desc:['HP 135','移動 普通','グー/チョキ:弱い弾','パー:マナ10でHP+25','(回復は10秒に1回)']},
- {id:'don',name:'ドン',shape:'tri',color:'#ff7a3d',hp:190,speed:2.2,
-  desc:['HP 190','移動 遅い','グー:放物線爆弾','チョキ:時限破片弾','パー:爆弾3連']},
+  desc:['HP 135','移動 普通','グー/チョキ:弱い弾','パー:マナ10でHP+15','(回復は10秒に1回)']},
+ {id:'don',name:'ドン',shape:'tri',color:'#ff7a3d',hp:170,speed:2.2,
+  desc:['HP 170','移動 遅い','グー:放物線爆弾','チョキ:時限破片弾','パー:爆弾3連']},
  {id:'hayate',name:'ハヤテ',shape:'dia',color:'#7fe8ff',hp:150,speed:3.2,
   desc:['HP 150','移動 速い','グー:ブーメラン','チョキ:加速する風の弾','パー:加速(約4秒)']},
  {id:'yomi',name:'ヨミ',shape:'shuri',color:'#b0a0ff',hp:165,speed:2.8,
@@ -163,7 +163,7 @@ CHARS.push(
  {id:'goro',name:'ゴロー',shape:'rock',color:'#b09070',hp:270,speed:2.0,
   desc:['HP 270','移動 とても遅い','グー:転がる岩','チョキ:岩落とし','パー:マナ14で岩の壁']},
  {id:'rai',name:'ライ',shape:'bolt',color:'#fff06a',hp:150,speed:3.0,
-  desc:['HP 150','移動 やや速い','グー:超高速の稲妻','チョキ:しびれ弾(短い麻痺)','パー:雷神化（約6秒）']},
+  desc:['HP 150','移動 やや速い','グー:稲妻(雷神化で高速)','チョキ:しびれ弾(短い麻痺)','パー:雷神化（約6秒）']},
  {id:'mira',name:'ミラ',shape:'mirror',color:'#d6c8ff',hp:160,speed:2.8,
   desc:['HP 160','移動 普通','グー:光線','チョキ:相手のパーを真似る','パー:反射バリア(CT3秒)']}
 );
@@ -208,7 +208,7 @@ function dropDown() {
     }
 }
 function jump() {
-    if (gameState === "playing" && player.isGround) { player.vy = player.jumpPower; player.isGround = false; Snd.play('jump'); }
+    if (gameState === "playing" && player.isGround && !(player.freezeT > 0)) { player.vy = player.jumpPower; player.isGround = false; Snd.play('jump'); }
     else if (gameState === "bossSelect") resetGame();
 }
 
@@ -309,7 +309,7 @@ function chooseChar(i) {
 function startGame(lv) {
     setLayout('a'); bn = equipBonus(ch.id); costAcc = 0; sched = [];   // 装備ボーナスを有効に
     bossLv = lv; bossCfg = BOSSES[lv];
-    Object.assign(player, { x:100, y:350, vx:0, vy:0, hp:ch.hp, speed:ch.speed, dropPlat:null, standing:null, invuln:0, reflect:0, charge:0, haste:0, poisonT:0, poisonD:0, healCd:0, droneCd:0, thunder:0, thunderCd:0, reflectCd:0, stunT:0 });
+    Object.assign(player, { x:100, y:350, vx:0, vy:0, hp:ch.hp, speed:ch.speed, dropPlat:null, standing:null, invuln:0, reflect:0, charge:0, haste:0, poisonT:0, poisonD:0, healCd:0, droneCd:0, thunder:0, thunderCd:0, reflectCd:0, stunT:0, freezeT:0 });
     Object.assign(boss, { x:650, y:340, vx:2.0, vy:0, w:bossCfg.size, h:bossCfg.size, hp:bossCfg.hp,
                           maxHp:bossCfg.hp, jumpPower:bossCfg.jump, moveTimer:0, atk:0, dropPlat:null, standing:null, poisonT:0, poisonD:0, stunT:0 });
     bullets = []; bossBullets = []; clones = [];
@@ -743,7 +743,7 @@ function startPvp() {
     settled = false; ratingNote = "";
     if (online) try { localStorage.setItem('spiritarena-inmatch', JSON.stringify({ opp:oppRating, mid:matchId, uid:oppUid })); } catch (e) {}
     showLobby(false);
-    Object.assign(player, { x:100, y:350, vx:0, vy:0, hp:ch.hp, speed:ch.speed, dropPlat:null, standing:null, invuln:0, reflect:0, charge:0, haste:0, poisonT:0, poisonD:0, healCd:0, droneCd:0, thunder:0, thunderCd:0, reflectCd:0, stunT:0 });
+    Object.assign(player, { x:100, y:350, vx:0, vy:0, hp:ch.hp, speed:ch.speed, dropPlat:null, standing:null, invuln:0, reflect:0, charge:0, haste:0, poisonT:0, poisonD:0, healCd:0, droneCd:0, thunder:0, thunderCd:0, reflectCd:0, stunT:0, freezeT:0 });
     Object.assign(boss, { x:700, y:350, w:30, h:30, vx:0, vy:0 });
     bullets = []; bossBullets = []; clones = []; dead = new Set();
     opp = { x:100, y:350, hp:oppCh.hp, inv:0, rf:0, c:[], b:[] };
@@ -813,7 +813,7 @@ function processOppBullets() {
         if (!used && player.invuln <= 0 && Math.abs(bx - player.x) < 20 && Math.abs(by - player.y) < 20) {
             player.hp = Math.max(0, player.hp - power); used = true;
             const pz = POISON[btype]; if (pz) { player.poisonT = pz[0]; player.poisonD = pz[1]; }   // 毒を受ける
-            if (btype === 'shock') player.stunT = 48;   // 麻痺を受ける
+            if (btype === 'shock') { player.stunT = 48; player.freezeT = 15; }   // 麻痺を受ける
         }
         if (used) { dead.add(id); conn.send({ t:'k', id }); }
     }
@@ -857,7 +857,7 @@ function attack() {
         else if (g === "Scissors" && ammo >= 2) {
             for (const d of [-1, 1]) F({ y:y + d * 10, vx:5.5, baseYo:y + d * 10, angle:d > 0 ? 0 : Math.PI, power:8, type:'leaf' });
             ammo -= 2; shotCooldown = 26;
-        } else if (g === "Paper" && ammo >= 10 && player.hp < maxHP() && !(player.healCd > 0)) { player.hp = Math.min(maxHP(), player.hp + 25); ammo -= 10; shotCooldown = 90; player.healCd = 600; }   // 回復は10秒に1回
+        } else if (g === "Paper" && ammo >= 10 && player.hp < maxHP() && !(player.healCd > 0)) { player.hp = Math.min(maxHP(), player.hp + 15); ammo -= 10; shotCooldown = 90; player.healCd = 600; }   // 回復は10秒に1回
         break;
     case 'don': // 鬼：放物線の爆弾
         if (g === "Rock" && ammo >= 3) { F({ vx:8, vy:-5.5, grav:0.2, power:35, type:'bomb' }); ammo -= 3; shotCooldown = 55; }
@@ -865,7 +865,7 @@ function attack() {
         else if (g === "Paper" && ammo >= 8) { for (const vx of [6, 7.5, 9]) F({ vx, vy:-5.5, grav:0.2, power:11, type:'bomb' }); ammo -= 8; shotCooldown = 70; }
         break;
     case 'hayate': // 風：ブーメランと加速
-        if (g === "Rock" && ammo >= 1) { F({ vx:8, power:18, type:'boom', boom:true, pierce:true, life:170 }); ammo -= 1; shotCooldown = 38; }
+        if (g === "Rock" && ammo >= 1) { F({ vx:8, power:18, type:'boom', boom:true, dec:0.1, pierce:true, life:170 }); ammo -= 1; shotCooldown = 38; }
         else if (g === "Scissors" && ammo >= 3) {   // 疾風弾：ゆっくり出て、だんだん加速する風の弾（速くなる前に見切れば避けられる）
             F({ vx:2.5, ax:0.12, vmax:9.5, power:22, type:'gale', life:200 });
             ammo -= 3; shotCooldown = 45;
@@ -892,7 +892,7 @@ function attack() {
         } else if (g === "Paper" && ammo >= 14 && placeClone()) { ammo -= 14; shotCooldown = 60; }
         break;
     case 'rai': // 雷：高速弾と、相手の位置に落ちる落雷
-        if (g === "Rock" && ammo >= 1) { const th = player.thunder > 0; F({ vx:9.5, power:th ? 18 : 14, type:'bolt', life:100 }); ammo -= 1; shotCooldown = th ? 11 : 18; }   // 雷神化中は、速く・強く
+        if (g === "Rock" && ammo >= 1) { const th = player.thunder > 0; F({ vx:th ? 9.5 : 7.5, power:th ? 13 : 10, type:'bolt', life:100 }); ammo -= 1; shotCooldown = th ? 11 : 18; }   // 雷神化中は、速く・強く
         else if (g === "Scissors" && ammo >= 3) {   // しびれ弾：ゆっくり飛ぶ電撃弾。当たった相手は約0.8秒だけ麻痺して、攻撃できない（ダメージは小さい。動くことはできる）
             F({ vx:6, power:6, type:'shock', life:200 });
             ammo -= 3; shotCooldown = 60;
@@ -1002,6 +1002,7 @@ function update() {
     if (keys.left || inp.left) player.vx = -sp;
     if (keys.right || inp.right) player.vx = sp;
     player.vy += gravity;
+    if (player.freezeT > 0) player.vx = 0;   // しびれ弾を受けた直後は、ほんの少し止まる（対人戦）
     player.x += player.vx;
     player.y += player.vy;
     if (player.x < 15) player.x = 15;
@@ -1125,6 +1126,7 @@ function update() {
     if (player.thunderCd > 0) player.thunderCd--;
     if (player.reflectCd > 0) player.reflectCd--;
     if (player.stunT > 0) player.stunT--;
+    if (player.freezeT > 0) player.freezeT--;
     if (player.invuln > 0) player.invuln--;
     if (player.reflect > 0) player.reflect--;
     if (currentGesture === "No Hand" && Math.random() < 0.18 * (1 + bn.regen) && ammo < 30) ammo++;   // マナ回復の装備
@@ -1147,7 +1149,7 @@ function update() {
             b.x += Math.cos(a) * b.spd; b.y += Math.sin(a) * b.spd;
         } else {
             if (b.ax) b.vx = Math.min(b.vmax, b.vx + b.ax);   // だんだん加速する弾
-            if (b.boom) { b.vx -= 0.05; if (b.x > 790 && b.vx > 0) b.vx = 0; if (b.vx < 0 && !b.back) { b.back = true; b.hit = false; } } // ブーメランは戻ってくる
+            if (b.boom) { b.vx -= (b.dec || 0.05); if (b.x > 790 && b.vx > 0) b.vx = 0; if (b.vx < 0 && !b.back) { b.back = true; b.hit = false; } } // ブーメランは戻ってくる
             b.x += b.vx;
             if (b.baseYo !== undefined) { b.angle += 0.12; b.y = b.baseYo + Math.sin(b.angle) * 35; }
             else { b.y += b.vy; if (b.grav) b.vy += b.grav; }
