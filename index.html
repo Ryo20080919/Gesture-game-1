@@ -886,8 +886,8 @@ function attack() {
         break;
     case 'goro': // 岩：遅くて硬い。岩の壁が身代わりになる
         if (g === "Rock" && ammo >= 2) { F({ vx:4.5, power:32, type:'boulder', life:200 }); ammo -= 2; shotCooldown = 45; }
-        else if (g === "Scissors" && ammo >= 3) {   // はずむ岩：放物線で飛び、床につくと反射する（最大3回）
-            F({ vx:7, vy:-5.5, grav:0.2, power:28, type:'boulder', bounce:3, life:260 });
+        else if (g === "Scissors" && ammo >= 3) {   // はずむ岩：急な放物線で飛び、床で最大7回はねる。はねるたびに35%で横に加速（最大14）
+            F({ vx:4.5, vy:-8, grav:0.25, power:28, type:'boulder', bounce:7, accel:0.35, life:340 });
             ammo -= 3; shotCooldown = 50;
         } else if (g === "Paper" && ammo >= 14 && placeClone()) { ammo -= 14; shotCooldown = 60; }
         break;
@@ -1152,7 +1152,7 @@ function update() {
             if (b.boom) { b.vx -= (b.dec || 0.05); if (b.x > 790 && b.vx > 0) b.vx = 0; if (b.vx < 0 && !b.back) { b.back = true; b.hit = false; } } // ブーメランは戻ってくる
             b.x += b.vx;
             if (b.baseYo !== undefined) { b.angle += 0.12; b.y = b.baseYo + Math.sin(b.angle) * 35; }
-            else { b.y += b.vy; if (b.grav) b.vy += b.grav; if (b.bounce > 0 && b.y > 389 && b.vy > 0) { b.y = 389; b.vy *= -0.8; b.bounce--; } }
+            else { b.y += b.vy; if (b.grav) b.vy += b.grav; if (b.bounce > 0 && b.y > 389 && b.vy > 0) { b.y = 389; b.vy *= -0.8; b.bounce--; if (b.accel && Math.random() < b.accel) b.vx = Math.min(14, b.vx * 1.4); }   // accel：はねたとき、その確率で横に加速 }
         }
         b.life--;
 
