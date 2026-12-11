@@ -161,7 +161,7 @@ const CHARS = [
 ];
 CHARS.push(
  {id:'goro',name:'ゴロー',shape:'rock',color:'#b09070',hp:270,speed:2.0,
-  desc:['HP 270','移動 とても遅い','グー:転がる岩','チョキ:岩落とし','パー:マナ14で岩の壁']},
+  desc:['HP 270','移動 とても遅い','グー:転がる岩','チョキ:はずむ岩','パー:マナ14で岩の壁']},
  {id:'rai',name:'ライ',shape:'bolt',color:'#fff06a',hp:150,speed:3.0,
   desc:['HP 150','移動 やや速い','グー:稲妻(雷神化で高速)','チョキ:しびれ弾(短い麻痺)','パー:雷神化（約6秒）']},
  {id:'mira',name:'ミラ',shape:'mirror',color:'#d6c8ff',hp:160,speed:2.8,
@@ -174,8 +174,8 @@ CHARS.push(   // ガチャで手に入る新キャラ（出る確率は SSR と�
   desc:['HP 130','移動 遅い','グー:連射（長押し）','チョキ:全マナで大弾','パー:マナを一気に回復']},
  {id:'poi',name:'ポイズ',shape:'cross',color:'#9be564',hp:125,speed:3.0,gacha:true,
   desc:['HP 125','移動 速い','グー:毒の針','チョキ:広い毒だまり(5秒)','パー:猛毒弾（長く効く）']},
- {id:'ber',name:'バーサ',shape:'flame',color:'#ff5a4a',hp:175,speed:2.9,gacha:true,
-  desc:['HP 175','HPが減るほど攻撃力UP','グー:猛撃 チョキ:HP消費の大斧','パー:HPを払いマナ全回復']}
+ {id:'ber',name:'バーサ',shape:'flame',color:'#ff5a4a',hp:100,speed:2.9,gacha:true,
+  desc:['HP 100','HPが減るほど攻撃力UP','グー:猛撃 チョキ:HP消費の大斧','パー:HPを払いマナ全回復']}
 );
 let ch = CHARS[0], clones = [];  // 分身リスト（ヨミの影分身 / ゴローの岩の壁）
 
@@ -865,7 +865,7 @@ function attack() {
         else if (g === "Paper" && ammo >= 8) { for (const vx of [6, 7.5, 9]) F({ vx, vy:-5.5, grav:0.2, power:11, type:'bomb' }); ammo -= 8; shotCooldown = 70; }
         break;
     case 'hayate': // 風：ブーメランと加速
-        if (g === "Rock" && ammo >= 1) { F({ vx:8, power:18, type:'boom', boom:true, dec:0.1, pierce:true, life:170 }); ammo -= 1; shotCooldown = 38; }
+        if (g === "Rock" && ammo >= 1) { F({ vx:8, power:18, type:'boom', boom:true, dec:0.0696, pierce:true, life:240 }); ammo -= 1; shotCooldown = 38; }
         else if (g === "Scissors" && ammo >= 3) {   // 疾風弾：ゆっくり出て、だんだん加速する風の弾（速くなる前に見切れば避けられる）
             F({ vx:2.5, ax:0.12, vmax:9.5, power:22, type:'gale', life:200 });
             ammo -= 3; shotCooldown = 45;
@@ -886,8 +886,8 @@ function attack() {
         break;
     case 'goro': // 岩：遅くて硬い。岩の壁が身代わりになる
         if (g === "Rock" && ammo >= 2) { F({ vx:4.5, power:32, type:'boulder', life:200 }); ammo -= 2; shotCooldown = 45; }
-        else if (g === "Scissors" && ammo >= 3) {   // 岩落とし：少しあとに、相手の頭上から大きな岩が落ちてくる（拡散をやめた）
-            later(20, () => bullets.push({ x:boss.x, y:-10, vx:0, vy:4.2, power:28, type:'boulder', life:300 }));
+        else if (g === "Scissors" && ammo >= 3) {   // はずむ岩：放物線で飛び、床につくと反射する（最大3回）
+            F({ vx:7, vy:-5.5, grav:0.2, power:28, type:'boulder', bounce:3, life:260 });
             ammo -= 3; shotCooldown = 50;
         } else if (g === "Paper" && ammo >= 14 && placeClone()) { ammo -= 14; shotCooldown = 60; }
         break;
@@ -1152,7 +1152,7 @@ function update() {
             if (b.boom) { b.vx -= (b.dec || 0.05); if (b.x > 790 && b.vx > 0) b.vx = 0; if (b.vx < 0 && !b.back) { b.back = true; b.hit = false; } } // ブーメランは戻ってくる
             b.x += b.vx;
             if (b.baseYo !== undefined) { b.angle += 0.12; b.y = b.baseYo + Math.sin(b.angle) * 35; }
-            else { b.y += b.vy; if (b.grav) b.vy += b.grav; }
+            else { b.y += b.vy; if (b.grav) b.vy += b.grav; if (b.bounce > 0 && b.y > 389 && b.vy > 0) { b.y = 389; b.vy *= -0.8; b.bounce--; } }
         }
         b.life--;
 
