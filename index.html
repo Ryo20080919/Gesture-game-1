@@ -170,12 +170,12 @@ CHARS.push(
 CHARS.push(   // ガチャで手に入る新キャラ（出る確率は SSR と同じ 2%）
  {id:'tec',name:'テック',shape:'gear',color:'#8fb8c8',hp:140,speed:2.6,gacha:true,
   desc:['HP 140','移動 やや遅い','グー:単発弾','チョキ:迎撃ドローン設置','パー:ドローンが大砲を撃つ']},
- {id:'gat',name:'ガトリ',shape:'penta',color:'#ffb347',hp:130,speed:2.4,gacha:true,
-  desc:['HP 130','移動 遅い','グー:連射（長押し）','チョキ:全マナで大弾','パー:マナを一気に回復']},
+ {id:'gat',name:'ガトリ',shape:'penta',color:'#ffb347',hp:110,speed:2.4,gacha:true,
+  desc:['HP 110','移動 遅い','グー:連射（長押し）','チョキ:全マナで大弾','パー:マナを一気に回復']},
  {id:'poi',name:'ポイズ',shape:'cross',color:'#9be564',hp:125,speed:3.0,gacha:true,
   desc:['HP 125','移動 速い','グー:毒の針','チョキ:広い毒だまり(5秒)','パー:猛毒弾（長く効く）']},
- {id:'ber',name:'バーサ',shape:'flame',color:'#ff5a4a',hp:100,speed:2.9,gacha:true,
-  desc:['HP 100','HPが減るほど攻撃力UP','グー:猛撃 チョキ:HP消費の大斧','パー:HPを払いマナ全回復']}
+ {id:'ber',name:'バーサ',shape:'flame',color:'#ff5a4a',hp:90,speed:2.9,gacha:true,
+  desc:['HP 90','HPが減るほど攻撃力UP','グー:猛撃 チョキ:HP消費の大斧','パー:HPを払いマナ全回復']}
 );
 let ch = CHARS[0], clones = [];  // 分身リスト（ヨミの影分身 / ゴローの岩の壁）
 
@@ -1621,10 +1621,10 @@ const FXL = { atk:'攻撃力', def:'受けるダメージ', rate:'連射', hp:'�
 const SLOTS = [['w', '武器'], ['a', '防具'], ['x', 'アクセサリ']];
 const ZERO = { atk:0, def:0, hp:0, spd:0, regen:0, rate:0, cost:0 };
 let bn = ZERO, rewardNote = '', gachaRes = [], eqChar = 0, eqSlot = 'w', eqPage = 0, costAcc = 0;   // bn = いま有効な装備ボーナス
-let gacha = { coins:1000, inv:[], eq:{}, seq:0, giftNew:true, gift2:true };   // 初回だけ、確認用に1000（10回分）を配布
+let gacha = { coins:0, inv:[], eq:{}, seq:0, giftNew:false };
 try { const d = JSON.parse(localStorage.getItem('spiritarena-gacha')); if (d && d.inv) gacha = d; } catch (e) {}
 const saveGacha = () => { try { localStorage.setItem('spiritarena-gacha', JSON.stringify(gacha)); } catch (e) {} };
-if (!gacha.gift2) { gacha.coins += 1000; gacha.gift2 = true; gacha.giftNew = true; saveGacha(); }   // 配布：精霊のかけら1000（10連1回分）を、1度だけ追加
+if (!gacha.gift3) { gacha.coins += 3000; gacha.gift3 = true; gacha.giftNew = true; saveGacha(); }   // 配布：精霊のかけら3000（30回分）を、1度だけ追加
 const maxHP = () => Math.round(ch.hp * (1 + bn.hp));
 const itemDef = it => EQ.find(d => d.b === it.b);
 const itemName = it => RAR[it.r].pre + itemDef(it).name;
@@ -1826,7 +1826,7 @@ function drawMode() {
     ctx.fillStyle = "#ffe97a"; ctx.font = "16px sans-serif"; ctx.fillText(`${playerName()}　オンライン レート ${rating}（${wins}勝 ${losses}敗）  ✎`, 400, 98);
     if (abandonNote) { ctx.fillStyle = "#ff9a9a"; ctx.font = "13px sans-serif"; ctx.fillText(abandonNote, 400, 114); }
     ctx.textAlign = "right"; ctx.fillStyle = "#ffe97a"; ctx.font = "bold 14px sans-serif"; ctx.fillText(`精霊のかけら ${gacha.coins}`, 790, 24); ctx.textAlign = "center";
-    if (gacha.giftNew && !abandonNote) { ctx.fillStyle = "#ffe97a"; ctx.font = "13px sans-serif"; ctx.fillText("ガチャのお試し用に、精霊のかけら1000（10回分）を配布しました！「ガチャ」へ", 400, 116); }
+    if (gacha.giftNew && !abandonNote) { ctx.fillStyle = "#ffe97a"; ctx.font = "13px sans-serif"; ctx.fillText("精霊のかけら3000（30回分）を配布しました！「ガチャ」へ", 400, 116); }
     [["1. 練習", "ボスと自由に戦う", "#ff9955"], ["2. ストーリー", "ステージを進める", "#ffe97a"], ["3. 友達と対戦", "コードでつなぐ", "#4ea8ff"], ["4. オンライン", "レートの近い人と", "#b0a0ff"]].forEach((m, i) => {
         const x = 15 + i * 195;
         ctx.fillStyle = "#1b2d24"; ctx.fillRect(x, 120, 185, 240);
