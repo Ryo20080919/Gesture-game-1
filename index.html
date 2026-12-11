@@ -1152,7 +1152,7 @@ function update() {
             if (b.boom) { b.vx -= (b.dec || 0.05); if (b.x > 790 && b.vx > 0) b.vx = 0; if (b.vx < 0 && !b.back) { b.back = true; b.hit = false; } } // ブーメランは戻ってくる
             b.x += b.vx;
             if (b.baseYo !== undefined) { b.angle += 0.12; b.y = b.baseYo + Math.sin(b.angle) * 35; }
-            else { b.y += b.vy; if (b.grav) b.vy += b.grav; if (b.bounce > 0 && b.y > 389 && b.vy > 0) { b.y = 389; b.vy *= -0.8; b.bounce--; if (b.accel && Math.random() < b.accel) b.vx = Math.min(14, b.vx * 1.4); }   // accel：はねたとき、その確率で横に加速 }
+            else { b.y += b.vy; if (b.grav) b.vy += b.grav; if (b.bounce > 0 && b.y > 389 && b.vy > 0) { b.y = 389; b.vy *= -0.8; b.bounce--; if (b.accel && Math.random() < b.accel) b.vx = Math.min(14, b.vx * 1.4); } }   // accel：はねたとき、その確率で横に加速 }
         }
         b.life--;
 
